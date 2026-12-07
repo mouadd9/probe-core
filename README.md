@@ -4,7 +4,7 @@
 
 # Probe Core
 
-## What is Probe?
+### What is Probe?
 
 **Probe** is a lightweight, self-hosted AI assistant that investigates Kubernetes incidents, explains their root causes using live cluster evidence, and helps fix them while keeping the engineer in control.
 
@@ -21,13 +21,9 @@ When applications on Kubernetes crash or misbehave, monitoring tools flood teams
 3. **Fix** — Run the suggested commands yourself, or hand off to a **Remediation Agent** that previews and applies cluster changes to fix the incident—with every action requiring your explicit approval.
 4. **Close** — Verify the problem is resolved and close the incident manually.
 
-## Architecture Overview
-
 <p align="center">
   <img src="diagrams/probe-component-architecture.png" alt="Probe Component Architecture" width="760" />
 </p>
-
-### Components
 
 | Component | Responsibilities |
 | --- | --- |
@@ -40,7 +36,7 @@ When applications on Kubernetes crash or misbehave, monitoring tools flood teams
 | **LLM Provider** | Cloud or local model used to analyze evidence and suggest next steps |
 | **Kubernetes API Server** | Host cluster API server that enforces RBAC on requests from the two MCP servers |
 
-## Repository Scope
+### Repository Scope
 
 This repository contains the **Probe Core** service—a Python **FastAPI** application that holds the core logic for receiving and filtering alerts, managing incident lifecycles, running the Investigation and Remediation agents, and streaming live updates.
 
@@ -51,7 +47,7 @@ To interact with the host cluster, `Probe Core` uses two separate MCP servers ma
 
 Engineers access `Probe Core` through the **Web UI** (also maintained in its own repository), which connects to it via its REST API and SSE stream.
 
-## Inside Probe Core
+### Inside Probe Core
 
 <p align="center">
   <img src="diagrams/probe-core-architecture.png" alt="Probe Core Architecture" width="760" />
@@ -59,19 +55,19 @@ Engineers access `Probe Core` through the **Web UI** (also maintained in its own
 
 Inside `Probe Core`, incoming alerts and engineer actions flow through five focused modules, each owning one clear part of the lifecycle:
 
-### Alert Ingestor
+#### Alert Ingestor
 
 `Alert Ingestor` acts as the entry point and anti-corruption layer for external monitoring tools. It authenticates incoming alert webhooks, translates vendor-specific payloads into a clean internal alert format, and filters out noise before anything reaches the core system. It does not store data itself—it simply validates, normalizes, and passes clean alerts to `Incident Manager`.
 
-### Incident Manager
+#### Incident Manager
 
 `Incident Manager` owns the lifecycle of Probe's long-lived incidents. When normalized alerts arrive, it deduplicates repeats into existing active incidents or creates new ones, while tracking the monitoring tool's firing or resolved signal separately from the incident's own status. Only an engineer can manually dismiss or resolve an incident, and `Incident Manager` enforces valid status transitions throughout.
 
-### Agent Run Manager
+#### Agent Run Manager
 
 While an incident can remain open for hours, each AI execution is a short-lived run. `Agent Run Manager` oversees individual investigation and remediation runs—ensuring at most one active run per incident, coordinating incident status updates with `Incident Manager`, and running jobs asynchronously in the background. When a remediation proposes a cluster change, it pauses the run, handles the engineer's approval or rejection, authorizes execution, and pushes all run events to `Event Bus`.
 
-### Agent Runtime
+#### Agent Runtime
 
 `Agent Runtime` executes both AI workflows inside **LangGraph** as two separate, isolated agents that stream their steps back to `Agent Run Manager`:
 
@@ -80,11 +76,11 @@ While an incident can remain open for hours, each AI execution is a short-lived 
 
 Both agents run within code-enforced execution limits so cluster data is treated strictly as evidence rather than instructions.
 
-### Event Bus
+#### Event Bus
 
 `Event Bus` handles real-time visibility between `Probe Core` and the `Web UI`. It persists every run event received from `Agent Run Manager` before broadcasting it over `SSE` to connected browsers, allowing engineers to watch steps live and recover their timeline cleanly if they refresh or reconnect mid-run.
 
-## Tech Stack & Repository Status
+### Tech Stack & Repository Status
 
 - **Backend & Streaming:** Python, FastAPI, Server-Sent Events (SSE)
 - **Agents & Schemas:** LangGraph, Pydantic, cloud or local LLM providers
@@ -92,6 +88,3 @@ Both agents run within code-enforced execution limits so cluster data is treated
 - **Persistence:** PostgreSQL / SQLite
 
 > **Status:** `probe-core` is currently in the **architecture and design phase** ahead of implementation. Detailed module specifications, business rules, and API/database contracts will be organized under `docs/`.
-
-
-
